@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cyber Hacker Style Raffle</title>
+  <style>
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: #000;
+      font-family: monospace;
+      overflow: hidden;
+    }
+
+    canvas {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+    }
+
+    .panel {
+      position: relative;
+      z-index: 2;
+      width: 1000px;
+      max-width: 95%;
+      margin: auto;
+      margin-top: 30px;
+      background: rgba(0, 0, 0, 0.3);
+      border: 1px solid rgba(0, 255, 0, 0.2);
+      border-radius: 12px;
+      backdrop-filter: blur(5px);
+      display: flex;
+      flex-direction: row;
+      gap: 20px;
+      padding: 20px;
+    }
+
+    .display {
+      flex: 2;
+      position: relative;
+      background: rgba(0, 0, 0, 0.2);
+      border-radius: 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      overflow: hidden;
+    }
+
+    .bigName {
+      font-size: 4em;
+      color: #00ff00;
+      text-shadow: 0 0 8px #00ff00, 0 0 20px #00ff00;
+      padding: 10px 20px;
+      border: 1px solid rgba(0, 255, 0, 0.3);
+      border-radius: 8px;
+      text-align: center;
+      min-width: 60%;
+    }
+
+    .subline {
+      font-size: 12px;
+      color: #7fff7f;
+      margin-top: 6px;
+    }
+
+    .codeGrid {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      grid-template-columns: repeat(14, 1fr);
+      grid-auto-rows: 20px;
+      gap: 4px;
+      padding: 20px;
+      pointer-events: none;
+    }
+
+    .codeCell {
+      font-size: 12px;
+      color: rgba(0, 255, 0, 0.1);
+    }
+
+    .codeCell.flash {
+      color: #0fff9f;
+      filter: drop-shadow(0 0 6px #0fff9f);
+    }
+
+    .control {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    textarea {
+      width: 100%;
+      height: 160px;
+      background: #000;
+      color: #7fff7f;
+      border: 1px dashed rgba(0, 255, 0, 0.2);
+      border-radius: 6px;
+      padding: 10px;
+    }
+
+    /* 改造檔案選擇按鈕 */
+    #csvInput {
+      display: none;
+    }
+
+    .customFileBtn {
+      display: inline-block;
+      padding: 10px 16px;
+      border-radius: 8px;
+      font-weight: bold;
+      border: none;
+      cursor: pointer;
+      background: linear-gradient(90deg, #00ff00, #00aa00);
+      color: #000;
+      text-align: center;
+    }
+
+    .controlsRow {
+      display: flex;
+      gap: 6px;
+      margin-top: 6px;
+    }
+
+    .btn {
+      padding: 10px 16px;
+      border-radius: 8px;
+      font-weight: bold;
+      border: none;
+      cursor: pointer;
+    }
+
+    .btn.primary {
+      background: linear-gradient(90deg, #00ff00, #00aa00);
+      color: #000;
+    }
+
+    .btn.ghost {
+      background: transparent;
+      border: 1px solid rgba(0, 255, 0, 0.2);
+      color: #7fff7f;
+    }
+
+    .winner {
+      animation: pulse 1.2s infinite alternate;
+    }
+
+    @keyframes pulse {
+      from {
+        transform: scale(1);
+        text-shadow: 0 0 10px #0fff7f;
+      }
+
+      to {
+        transform: scale(1.05);
+        text-shadow: 0 0 25px #0fff7f;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <canvas id="matrixCanvas"></canvas>
+  <div class="panel">
+    <div class="display">
+      <div class="codeGrid" id="codeGrid"></div>
+      <div style="position:relative; z-index:2; display:flex; flex-direction:column; align-items:center; gap:8px;">
+        <div class="subline">Cyber Hacker Style Raffle</div>
+        <div id="bigName" class="bigName">Ready</div>
+        <div class="subline">Press "Start Raffle" to flash code matrix, then reveal the winner</div>
+      </div>
+    </div>
+    <div class="control">
+      <label class="customFileBtn" for="csvInput">Choose CSV File</label>
+      <input type="file" id="csvInput" accept=".csv">
+      <textarea id="namesInput">Alice
+Bob
+Charlie
+David
+Eve
+Frank
+Grace
+Heidi
+Ivan
+Judy</textarea>
+      <div class="subline">Winners:</div>
+      <div id="winnerList"
+        style="height:120px; overflow:auto; font-size:12px; color:#7fffe9aa; border:1px solid rgba(0,255,150,.12); padding:6px; border-radius:6px;">
+      </div>
+      <div class="controlsRow">
+        <button id="startBtn" class="btn primary">Start Raffle</button>
+        <button id="stopBtn" class="btn ghost">Stop</button>
+        <button id="exportBtn" class="btn ghost">Export List</button>
+      </div>
+    </div>
+  </div>
+  <script>
+    const canvas = document.getElementById('matrixCanvas');
+    const ctx = canvas.getContext('2d');
+    let fontSize = 16;
+    let columns;
+    let drops = [];
+    function resize() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; columns = Math.floor(canvas.width / fontSize); drops = Array(columns).fill(Math.floor(Math.random() * canvas.height / fontSize)); }
+    window.addEventListener('resize', resize);
+    resize();
+    const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789@#$%&*<>/?[]{}()';
+    function drawMatrix() { ctx.fillStyle = 'rgba(0,0,0,0.05)'; ctx.fillRect(0, 0, canvas.width, canvas.height); ctx.fillStyle = '#00ff00'; ctx.font = fontSize + 'px monospace'; for (let i = 0; i < columns; i++) { const text = chars.charAt(Math.floor(Math.random() * chars.length)); ctx.fillText(text, i * fontSize, drops[i] * fontSize); drops[i]++; if (drops[i] * fontSize > canvas.height || Math.random() > 0.975) drops[i] = 0; } requestAnimationFrame(drawMatrix); }
+    drawMatrix();
+    const grid = document.getElementById('codeGrid'); for (let i = 0; i < 14 * 20; i++) { const el = document.createElement('div'); el.className = 'codeCell'; el.textContent = randomCode(6); grid.appendChild(el); }
+    const cells = Array.from(document.querySelectorAll('.codeCell'));
+    function randomCode(len) { const pool = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz@#%&*'; let s = ''; for (let i = 0; i < len; i++)s += pool[Math.floor(Math.random() * pool.length)]; return s; }
+    setInterval(() => { cells.forEach(c => { if (Math.random() > 0.92) c.classList.add('flash'); else c.classList.remove('flash'); c.textContent = randomCode(3 + Math.floor(Math.random() * 6)); }) }, 70);
+    const namesInput = document.getElementById('namesInput');
+    const bigName = document.getElementById('bigName');
+    const startBtn = document.getElementById('startBtn');
+    const stopBtn = document.getElementById('stopBtn');
+    const exportBtn = document.getElementById('exportBtn');
+    let names = parseNames(), winners = [];
+    function parseNames() { return namesInput.value.split('\n').map(s => s.trim()).filter(Boolean); }
+    namesInput.addEventListener('change', () => names = parseNames());
+    document.getElementById('csvInput').addEventListener('change', e => { const file = e.target.files[0]; if (!file) return; const reader = new FileReader(); reader.onload = ev => { namesInput.value = ev.target.result.split(/\r?\n/).join('\n'); names = parseNames(); }; reader.readAsText(file, 'utf-8'); });
+    let spinning = false, ticker = null;
+    function startSpin() { if (spinning) return; names = parseNames(); if (names.length === 0) { alert('Please enter names'); return; } spinning = true; bigName.classList.remove('winner'); startBtn.disabled = true; stopBtn.disabled = false; ticker = setInterval(() => { bigName.textContent = names[Math.floor(Math.random() * names.length)]; for (let i = 0; i < 20; i++) { const c = cells[Math.floor(Math.random() * cells.length)]; c.classList.add('flash'); c.textContent = randomCode(4 + Math.floor(Math.random() * 4)); } }, 60); }
+    function slowToStop() { if (!spinning) return; clearInterval(ticker); let rounds = 60, i = 0; const winner = names[Math.floor(Math.random() * names.length)]; const seq = setInterval(() => { bigName.textContent = names[Math.floor(Math.random() * names.length)]; cells.forEach(c => { if (Math.random() > 0.9 - i / 120) c.classList.add('flash'); else c.classList.remove('flash'); }); i++; if (i > rounds) { clearInterval(seq); revealWinner(winner); } }, 40); spinning = false; startBtn.disabled = false; stopBtn.disabled = true; }
+    function revealWinner(name) { bigName.textContent = name; bigName.classList.add('winner'); winners.push(name); document.getElementById('winnerList').innerHTML = winners.join('<br>'); let t = 0; const conf = setInterval(() => { cells.forEach(c => { if (Math.random() > 0.55) c.classList.add('flash'); else c.classList.remove('flash'); c.textContent = randomCode(2 + Math.floor(Math.random() * 6)); }); t++; if (t > 30) clearInterval(conf); }, 40); }
+    startBtn.addEventListener('click', startSpin);
+    stopBtn.addEventListener('click', slowToStop);
+    stopBtn.disabled = true;
+    exportBtn.addEventListener('click', () => { if (winners.length === 0) { alert('No winners yet'); return; } const blob = new Blob([winners.join('\n')], { type: 'text/plain;charset=utf-8' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'winner_list.txt'; a.click(); });
+  </script>
+</body>
+
+</html>
